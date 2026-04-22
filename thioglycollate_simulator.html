@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thioglycollate Broth Simulator</title>
+<style>
+  :root {
+    --bg: #faf9f5;
+    --surface-2: #f1efe8;
+    --text: #1a1a1a;
+    --text-secondary: #5f5e5a;
+    --text-tertiary: #888780;
+    --border: rgba(0,0,0,0.15);
+    --border-strong: rgba(0,0,0,0.3);
+    --radius-md: 8px;
+    --radius-lg: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1f1e1c;
+      --surface-2: #353431;
+      --text: #f1efe8;
+      --text-secondary: #b4b2a9;
+      --text-tertiary: #888780;
+      --border: rgba(255,255,255,0.15);
+      --border-strong: rgba(255,255,255,0.3);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 2rem 1rem;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 16px;
+    color: var(--text);
+    background: var(--bg);
+    display: flex;
+    justify-content: center;
+  }
+  .wrap { width: 100%; max-width: 860px; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 4px; }
+  .subtitle { font-size: 14px; color: var(--text-secondary); margin: 0 0 1.5rem; }
+  .layout {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 24px;
+  }
+  @media (max-width: 720px) { .layout { grid-template-columns: 1fr; } }
+  .tube-wrap {
+    background: var(--surface-2);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    position: relative;
+    aspect-ratio: 1 / 1.6;
+    min-height: 400px;
+  }
+  canvas {
+    position: absolute;
+    inset: 16px;
+    width: calc(100% - 32px);
+    height: calc(100% - 32px);
+    display: block;
+  }
+  .panel-title { font-size: 13px; color: var(--text-secondary); margin: 0 0 10px; font-weight: 500; }
+  .organism-btn {
+    display: block;
+    width: 100%;
+    text-align: left;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text);
+    background: transparent;
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    padding: 10px 14px;
+    cursor: pointer;
+    margin-bottom: 6px;
+    transition: background 0.15s, transform 0.05s;
+  }
+  .organism-btn:hover { background: var(--surface-2); }
+  .organism-btn:active { transform: scale(0.99); }
+  .organism-btn.active {
+    background: var(--surface-2);
+    border-color: var(--text);
+    border-width: 1px;
+  }
+  .organism-btn .btn-sub {
+    display: block;
+    font-size: 11px;
+    color: var(--text-tertiary);
+    margin-top: 2px;
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .actions button {
+    flex: 1;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: transparent;
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    padding: 8px 10px;
+    cursor: pointer;
+  }
+  .actions button:hover { background: var(--surface-2); }
+  .info-card {
+    background: var(--surface-2);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    margin-top: 14px;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--text-secondary);
+    min-height: 100px;
+  }
+  .info-card .info-title {
+    color: var(--text);
+    font-weight: 500;
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+  .info-card .enzymes {
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--text-tertiary);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Thioglycollate Broth Simulator</h1>
+  <p class="subtitle">Inoculate the tube with different organisms. Growth band reveals their oxygen requirement.</p>
+
+  <div class="layout">
+    <div>
+      <div class="panel-title">Choose an organism to inoculate</div>
+      <button class="organism-btn" data-type="aerobe">
+        Obligate aerobe
+        <span class="btn-sub">e.g. Pseudomonas, Mycobacterium tuberculosis</span>
+      </button>
+      <button class="organism-btn" data-type="microaero">
+        Microaerophile
+        <span class="btn-sub">e.g. Helicobacter pylori, Campylobacter</span>
+      </button>
+      <button class="organism-btn" data-type="facultative">
+        Facultative anaerobe
+        <span class="btn-sub">e.g. E. coli, Staphylococcus</span>
+      </button>
+      <button class="organism-btn" data-type="aerotolerant">
+        Aerotolerant anaerobe
+        <span class="btn-sub">e.g. Streptococcus, Lactobacillus</span>
+      </button>
+      <button class="organism-btn" data-type="anaerobe">
+        Obligate anaerobe
+        <span class="btn-sub">e.g. Clostridium, Bacteroides</span>
+      </button>
+
+      <div class="actions">
+        <button id="btn-clear">Clear tube</button>
+        <button id="btn-pause">Pause</button>
+      </div>
+
+      <div class="info-card">
+        <div id="info-content">
+          <div class="info-title">Pick an organism</div>
+          Click a button above to inoculate the tube. Watch where the bacteria grow.
+        </div>
+      </div>
+    </div>
+
+    <div class="tube-wrap">
+      <canvas id="stage"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+
+  let W = 0, H = 0;
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    W = r.width; H = r.height;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // Oxygen gradient: 1.0 at surface, ~0 at bottom
+  // Tube geometry
+  function tubeX() { return W * 0.25; }
+  function tubeW() { return W * 0.5; }
+  function tubeTop() { return H * 0.08; }
+  function tubeBot() { return H * 0.94; }
+
+  // O2 concentration as function of y (0 = top surface, 1 = bottom)
+  function o2At(yRel) {
+    // Exponential-ish decay — more realistic than linear
+    return Math.exp(-yRel * 4.2);
+  }
+
+  // Organism growth preferences: return growth rate multiplier (0-1) given o2
+  const ORGANISMS = {
+    aerobe: {
+      name: 'Obligate aerobe',
+      color: '#185FA5',
+      fill: '#B5D4F4',
+      curve: o2 => o2 > 0.35 ? 1 : 0,
+      info: {
+        title: 'Obligate aerobe',
+        body: 'Requires O₂ as terminal electron acceptor for aerobic respiration. Cannot ferment. Grows only at the surface where O₂ is abundant.',
+        enzymes: 'Has: cytochrome oxidase, catalase, superoxide dismutase (SOD)',
+      },
+    },
+    microaero: {
+      name: 'Microaerophile',
+      color: '#0F6E56',
+      fill: '#9FE1CB',
+      curve: o2 => {
+        // peaks around 0.1-0.2 (2-10% O2), dies at high O2
+        if (o2 > 0.45 || o2 < 0.04) return 0;
+        const target = 0.15;
+        return Math.max(0, 1 - Math.abs(o2 - target) * 4);
+      },
+      info: {
+        title: 'Microaerophile',
+        body: 'Requires O₂ but is damaged by atmospheric levels. Grows in a narrow band just below the surface where O₂ is reduced.',
+        enzymes: 'Has limited SOD and catalase — can only tolerate 2–10% O₂',
+      },
+    },
+    facultative: {
+      name: 'Facultative anaerobe',
+      color: '#3C3489',
+      fill: '#CECBF6',
+      curve: o2 => {
+        // Grows everywhere, prefers top (aerobic respiration more efficient)
+        return 0.45 + 0.55 * o2;
+      },
+      info: {
+        title: 'Facultative anaerobe',
+        body: 'Uses aerobic respiration when O₂ is available (more ATP), switches to fermentation or anaerobic respiration when it isn\'t. Growth throughout the tube, densest at top.',
+        enzymes: 'Has: SOD, catalase, full ETC, and fermentation pathways',
+      },
+    },
+    aerotolerant: {
+      name: 'Aerotolerant anaerobe',
+      color: '#993556',
+      fill: '#F4C0D1',
+      curve: o2 => 0.8, // even growth everywhere
+      info: {
+        title: 'Aerotolerant anaerobe',
+        body: 'Does not use O₂ (ferments only), but is not killed by it. Even growth throughout the tube.',
+        enzymes: 'Has SOD to detoxify superoxide, but NO catalase and no cytochromes',
+      },
+    },
+    anaerobe: {
+      name: 'Obligate anaerobe',
+      color: '#A32D2D',
+      fill: '#F7C1C1',
+      curve: o2 => o2 < 0.05 ? 1 : 0,
+      info: {
+        title: 'Obligate anaerobe',
+        body: 'O₂ is toxic. Cannot grow where any O₂ is present — grows only at the bottom of the tube where the medium is fully reduced.',
+        enzymes: 'Lacks: SOD and catalase. Superoxide and H₂O₂ accumulate and kill the cell.',
+      },
+    },
+  };
+
+  // Cells in the tube. Each cell has a position and current organism type.
+  let cells = [];
+  let currentType = null;
+  let paused = false;
+
+  function inoculate(type) {
+    currentType = type;
+    // Drop a streak of seed cells down the center of the tube
+    const tx = tubeX() + tubeW() / 2;
+    const top = tubeTop() + 8;
+    const bot = tubeBot() - 8;
+    const n = 60;
+    for (let i = 0; i < n; i++) {
+      const y = top + (i / (n - 1)) * (bot - top);
+      // Small horizontal jitter for the inoculation streak
+      cells.push({
+        x: tx + (Math.random() - 0.5) * 3,
+        y: y + (Math.random() - 0.5) * 2,
+        type: type,
+        age: 0,
+        alive: true,
+        divideTimer: 40 + Math.random() * 40,
+      });
+    }
+    updateInfoCard(type);
+  }
+
+  function updateInfoCard(type) {
+    const info = ORGANISMS[type].info;
+    document.getElementById('info-content').innerHTML =
+      '<div class="info-title" style="color: ' + ORGANISMS[type].color + ';">' + info.title + '</div>' +
+      info.body +
+      '<div class="enzymes">' + info.enzymes + '</div>';
+  }
+
+  function tick() {
+    if (paused) { draw(); requestAnimationFrame(tick); return; }
+
+    const top = tubeTop();
+    const bot = tubeBot();
+    const tubeHeight = bot - top;
+
+    const newCells = [];
+    for (const c of cells) {
+      if (!c.alive) continue;
+      c.age++;
+
+      const yRel = (c.y - top) / tubeHeight;
+      const o2 = o2At(yRel);
+      const org = ORGANISMS[c.type];
+      const growthRate = org.curve(o2);
+
+      // Small random drift (slow, since medium is semisolid)
+      c.x += (Math.random() - 0.5) * 0.15;
+      c.y += (Math.random() - 0.5) * 0.15;
+
+      // Keep inside tube
+      const tx = tubeX();
+      const tw = tubeW();
+      const margin = 6;
+      if (c.x < tx + margin) c.x = tx + margin;
+      if (c.x > tx + tw - margin) c.x = tx + tw - margin;
+      if (c.y < top + 4) c.y = top + 4;
+      if (c.y > bot - 4) c.y = bot - 4;
+
+      // Kill cells that are in toxic O2 zones
+      if (growthRate === 0 && c.age > 30) {
+        // Obligate aerobes/anaerobes die outside their zone
+        if (c.type === 'aerobe' || c.type === 'anaerobe' || c.type === 'microaero') {
+          if (Math.random() < 0.04) {
+            c.alive = false;
+            continue;
+          }
+        }
+      }
+
+      // Divide based on growth rate
+      c.divideTimer -= growthRate;
+      if (c.divideTimer <= 0 && cells.length + newCells.length < 2500) {
+        c.divideTimer = 50 + Math.random() * 50;
+        newCells.push({
+          x: c.x + (Math.random() - 0.5) * 4,
+          y: c.y + (Math.random() - 0.5) * 4,
+          type: c.type,
+          age: 0,
+          alive: true,
+          divideTimer: 50 + Math.random() * 50,
+        });
+      }
+    }
+    cells.push(...newCells);
+    cells = cells.filter(c => c.alive);
+
+    draw();
+    requestAnimationFrame(tick);
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    drawTube();
+    drawCells();
+    drawLabels();
+  }
+
+  function drawTube() {
+    const tx = tubeX();
+    const tw = tubeW();
+    const top = tubeTop();
+    const bot = tubeBot();
+
+    // Tube outline + glass effect
+    // Medium gradient: pink/red at top (oxidized resazurin), clear/straw at bottom
+    const grad = ctx.createLinearGradient(0, top, 0, bot);
+    grad.addColorStop(0, '#F5B8C4');      // pink (oxidized)
+    grad.addColorStop(0.18, '#E8A5B0');
+    grad.addColorStop(0.35, '#D4C4A8');   // transition
+    grad.addColorStop(0.55, '#E8DFC0');
+    grad.addColorStop(1, '#F0E8C8');      // straw/clear at bottom
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    // Rounded bottom tube shape
+    ctx.moveTo(tx, top);
+    ctx.lineTo(tx, bot - 20);
+    ctx.quadraticCurveTo(tx, bot, tx + 20, bot);
+    ctx.lineTo(tx + tw - 20, bot);
+    ctx.quadraticCurveTo(tx + tw, bot, tx + tw, bot - 20);
+    ctx.lineTo(tx + tw, top);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glass highlight on left edge
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(tx + 3, top + 8);
+    ctx.lineTo(tx + 3, bot - 30);
+    ctx.stroke();
+
+    // Tube outline
+    ctx.strokeStyle = 'rgba(60, 60, 60, 0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(tx, top);
+    ctx.lineTo(tx, bot - 20);
+    ctx.quadraticCurveTo(tx, bot, tx + 20, bot);
+    ctx.lineTo(tx + tw - 20, bot);
+    ctx.quadraticCurveTo(tx + tw, bot, tx + tw, bot - 20);
+    ctx.lineTo(tx + tw, top);
+    ctx.stroke();
+
+    // Opening (meniscus ellipse)
+    ctx.fillStyle = '#F5B8C4';
+    ctx.strokeStyle = 'rgba(60, 60, 60, 0.4)';
+    ctx.beginPath();
+    ctx.ellipse(tx + tw / 2, top, tw / 2, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Air gap above (subtle)
+    ctx.fillStyle = 'rgba(180, 200, 220, 0.15)';
+    ctx.fillRect(tx, top - 20, tw, 20);
+  }
+
+  function drawCells() {
+    for (const c of cells) {
+      const org = ORGANISMS[c.type];
+      ctx.fillStyle = org.color;
+      ctx.globalAlpha = 0.75;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawLabels() {
+    const tx = tubeX();
+    const tw = tubeW();
+    const top = tubeTop();
+    const bot = tubeBot();
+
+    // Right side: O2 gradient labels
+    ctx.font = '11px -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(100, 100, 100, 0.9)';
+
+    const labels = [
+      { y: top + 8, text: 'Aerobic (surface O₂)' },
+      { y: top + (bot - top) * 0.18, text: 'Microaerobic' },
+      { y: top + (bot - top) * 0.5, text: 'Low O₂' },
+      { y: bot - 20, text: 'Anaerobic' },
+    ];
+    for (const l of labels) {
+      ctx.fillText(l.text, tx + tw + 10, l.y);
+      // little tick
+      ctx.strokeStyle = 'rgba(100, 100, 100, 0.3)';
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.moveTo(tx + tw + 2, l.y - 3);
+      ctx.lineTo(tx + tw + 8, l.y - 3);
+      ctx.stroke();
+    }
+
+    // Left side: O2% scale
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(100, 100, 100, 0.7)';
+    ctx.font = '10px -apple-system, sans-serif';
+    const scale = [
+      { y: top + 8, text: '~21% O₂' },
+      { y: top + (bot - top) * 0.2, text: '~5%' },
+      { y: top + (bot - top) * 0.5, text: '~1%' },
+      { y: bot - 20, text: '0%' },
+    ];
+    for (const s of scale) {
+      ctx.fillText(s.text, tx - 8, s.y);
+    }
+  }
+
+  // Buttons
+  document.querySelectorAll('.organism-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.organism-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      inoculate(btn.dataset.type);
+    });
+  });
+
+  document.getElementById('btn-clear').addEventListener('click', () => {
+    cells = [];
+    document.querySelectorAll('.organism-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('info-content').innerHTML =
+      '<div class="info-title">Pick an organism</div>Click a button above to inoculate the tube. Watch where the bacteria grow.';
+  });
+
+  document.getElementById('btn-pause').addEventListener('click', e => {
+    paused = !paused;
+    e.target.textContent = paused ? 'Resume' : 'Pause';
+  });
+
+  setTimeout(function() {
+    resize();
+    requestAnimationFrame(tick);
+  }, 50);
+})();
+</script>
+</body>
+</html>
