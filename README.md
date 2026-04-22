@@ -22,7 +22,7 @@ Obligate aerobes grow only at the surface. Microaerophiles grow in a thin band j
 
 ## How AI was used
 
-I used Claude as a design partner across the whole process. First for scoping — I described the teaching target and Claude helped narrow to the thioglycollate tube specifically because it's the canonical visualization students see in lecture and lab. Second for implementation — Claude wrote the HTML and JavaScript including the O₂ gradient physics, the growth curves for each organism, and the resazurin color transition. Third for iteration — I pushed back on an early version that had too many sliders and minor parameter knobs, and had Claude simplify down to the essential controls.
+I used Claude as a design partner across the whole process. First for scoping — I described the teaching target and Claude helped narrow to the thioglycollate tube specifically because it's the canonical visualization students see in lecture and lab. Second for implementation — Claude wrote the HTML and JavaScript including the O₂ gradient physics, the growth curves for each organism, and the resazurin color transition. Third for iteration — I pushed back on an early version that had too many sliders and minor parameter knobs, and had Claude simplify down to the essential controls. Lastly, I used AI to help me edit this writeup.
 
 The design decision AI did not make was choosing the five organism examples. I picked real organisms from lecture (Pseudomonas, H. pylori, E. coli, Strep, Clostridium) so the tool connects to pathogens students already know rather than abstract "Organism A vs Organism B."
 
